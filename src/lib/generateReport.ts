@@ -9,6 +9,8 @@ export interface ReportData {
   confidence: number;
   diagnosis: string;
   recommendations: string;
+  pests?: { name: string; scientific_name?: string; confidence?: number; evidence?: string }[];
+  treatment_plan?: { urgency?: string; cultural?: string[]; organic?: { product: string; dose?: string; application?: string; frequency?: string }[]; chemical?: { product: string; dose?: string; application?: string; frequency?: string; safety_interval?: string }[]; prevention?: string[]; safety?: string };
   issues?: string[];
   detections?: Detection[];
   climate_risks?: ClimateRisk[];
@@ -188,6 +190,21 @@ export async function generatePlantReport(data: ReportData, capturedImage?: stri
   // Recommendations
   section('Recomendaciones');
   paragraph(data.recommendations || '—');
+
+  if (data.pests?.length) {
+    section('Plagas / patógenos identificados');
+    data.pests.forEach((p) => paragraph(`• ${p.name}${p.scientific_name ? ` (${p.scientific_name})` : ''}${typeof p.confidence === 'number' ? ` — ${p.confidence}%` : ''}${p.evidence ? `. Evidencia: ${p.evidence}` : ''}`));
+  }
+  const tp = data.treatment_plan;
+  if (tp) {
+    section(`Plan de tratamiento${tp.urgency ? ` (urgencia: ${tp.urgency})` : ''}`);
+    if (tp.cultural?.length) paragraph(`Manejo cultural: ${tp.cultural.join('; ')}`);
+    const fmt = (t: any) => `• ${t.product}${t.dose ? ` — dosis ${t.dose}` : ''}${t.application ? `, ${t.application}` : ''}${t.frequency ? `, ${t.frequency}` : ''}${t.safety_interval ? `, plazo de seguridad ${t.safety_interval}` : ''}`;
+    if (tp.organic?.length) { paragraph('Orgánico / biológico:'); tp.organic.forEach((t) => paragraph(fmt(t))); }
+    if (tp.chemical?.length) { paragraph('Químico (solo si es necesario):'); tp.chemical.forEach((t) => paragraph(fmt(t))); }
+    if (tp.prevention?.length) paragraph(`Prevención: ${tp.prevention.join('; ')}`);
+    if (tp.safety) paragraph(`Precauciones: ${tp.safety}`);
+  }
 
   // Climate risks
   if (data.climate_risks?.length) {

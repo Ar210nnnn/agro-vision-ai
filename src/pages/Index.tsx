@@ -77,7 +77,7 @@ const Index = () => {
         recommendations: data.recommendations,
         image_url: imageSrc.substring(0, 500),
         pigmentation_data: data.pigmentation,
-        metadata: { issues: data.issues || [] },
+        metadata: { issues: data.issues || [], pests: data.pests || [], treatment_plan: data.treatment_plan || null },
         user_id: user?.id ?? null,
         latitude: geo?.lat ?? null,
         longitude: geo?.lng ?? null,

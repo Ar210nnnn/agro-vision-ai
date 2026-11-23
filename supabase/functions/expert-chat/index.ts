@@ -69,6 +69,8 @@ serve(async (req) => {
 - Prevención de problemas fitosanitarios
 - Técnicas de cultivo y cosecha
 
+Para plagas y enfermedades: identifica primero con base en los síntomas descritos (patrón de manchas, insectos, melaza, telarañas, parte afectada), menciona el diagnóstico diferencial y pregunta los datos que falten. En tratamientos, prioriza manejo cultural y orgánico/biológico con dosis concretas (ej. ml/L), forma y frecuencia de aplicación; si hace falta químico, indica el ingrediente activo (no marcas), "dosis según etiqueta", plazo de seguridad antes de cosecha y equipo de protección. Nunca inventes datos.
+
 Responde de manera clara, práctica y amigable. Usa emojis ocasionalmente para hacer la conversación más agradable. Si no estás seguro, recomienda consultar con un especialista local.`
       },
       ...(history || []).map((msg: any) => ({
