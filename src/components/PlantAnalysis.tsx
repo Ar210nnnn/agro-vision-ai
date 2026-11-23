@@ -22,6 +22,15 @@ interface PlantAnalysisProps {
     detections?: Detection[];
     climate_risks?: ClimateRisk[];
     environment_ideal?: { temp_c: string; humidity_pct: string; light: string };
+    pests?: { name: string; scientific_name?: string; type?: string; confidence?: number; evidence?: string; differential?: string }[];
+    treatment_plan?: {
+      urgency?: string;
+      cultural?: string[];
+      organic?: { product: string; dose?: string; application?: string; frequency?: string }[];
+      chemical?: { product: string; dose?: string; application?: string; frequency?: string; safety_interval?: string }[];
+      prevention?: string[];
+      safety?: string;
+    };
   };
   capturedImage?: string;
 }
@@ -169,6 +178,62 @@ const PlantAnalysis = ({ analysis, capturedImage }: PlantAnalysisProps) => {
         </h4>
         <p className="text-sm text-muted-foreground leading-relaxed">{analysis.recommendations}</p>
       </div>
+
+      {/* Pests identified */}
+      {analysis.pests && analysis.pests.length > 0 && (
+        <div className="bg-card rounded-xl p-4 border border-destructive/30">
+          <h4 className="font-semibold text-sm flex items-center gap-2 mb-3 text-destructive">
+            <Bug className="w-4 h-4" /> Plagas / patógenos identificados
+          </h4>
+          <div className="space-y-3">
+            {analysis.pests.map((p, i) => (
+              <div key={i} className="rounded-lg border border-border p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <p className="font-semibold text-sm">{p.name}</p>
+                    {p.scientific_name && <p className="text-xs italic text-muted-foreground">{p.scientific_name}</p>}
+                  </div>
+                  <div className="flex gap-1">
+                    {p.type && <Badge variant="outline" className="text-[10px]">{p.type}</Badge>}
+                    {typeof p.confidence === 'number' && <Badge variant="secondary" className="text-[10px]">{p.confidence}%</Badge>}
+                  </div>
+                </div>
+                {p.evidence && <p className="text-xs text-muted-foreground mt-2"><strong>Evidencia:</strong> {p.evidence}</p>}
+                {p.differential && <p className="text-xs text-muted-foreground mt-1"><strong>Diferencial:</strong> {p.differential}</p>}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Treatment plan */}
+      {analysis.treatment_plan && (
+        <div className="bg-card rounded-xl p-4 border border-primary/30 space-y-3">
+          <div className="flex items-center justify-between">
+            <h4 className="font-semibold text-sm text-primary">Plan de tratamiento</h4>
+            {analysis.treatment_plan.urgency && <Badge className="text-[10px] uppercase">{analysis.treatment_plan.urgency}</Badge>}
+          </div>
+          {!!analysis.treatment_plan.cultural?.length && (
+            <div><p className="text-xs font-semibold mb-1">Manejo cultural</p>
+              <ul className="text-xs text-muted-foreground list-disc pl-4 space-y-0.5">{analysis.treatment_plan.cultural.map((c, i) => <li key={i}>{c}</li>)}</ul></div>
+          )}
+          {[['Orgánico / biológico', analysis.treatment_plan.organic], ['Químico (solo si es necesario)', analysis.treatment_plan.chemical]].map(([title, list]: any) => list?.length ? (
+            <div key={title}><p className="text-xs font-semibold mb-1">{title}</p>
+              <div className="space-y-1.5">{list.map((t: any, i: number) => (
+                <div key={i} className="rounded-md bg-muted/50 p-2 text-xs">
+                  <p className="font-semibold">{t.product}</p>
+                  <p className="text-muted-foreground">
+                    {t.dose && <>Dosis: {t.dose}. </>}{t.application && <>Aplicación: {t.application}. </>}{t.frequency && <>Frecuencia: {t.frequency}. </>}{t.safety_interval && <>Plazo de seguridad: {t.safety_interval}.</>}
+                  </p>
+                </div>))}</div></div>
+          ) : null)}
+          {!!analysis.treatment_plan.prevention?.length && (
+            <div><p className="text-xs font-semibold mb-1">Prevención</p>
+              <ul className="text-xs text-muted-foreground list-disc pl-4 space-y-0.5">{analysis.treatment_plan.prevention.map((c, i) => <li key={i}>{c}</li>)}</ul></div>
+          )}
+          {analysis.treatment_plan.safety && <p className="text-[11px] text-amber-600 border-t border-border pt-2">⚠️ {analysis.treatment_plan.safety}</p>}
+        </div>
+      )}
 
       {/* Climate Risks (AI predictive) */}
       {analysis.climate_risks && analysis.climate_risks.length > 0 && (

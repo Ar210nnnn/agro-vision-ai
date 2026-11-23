@@ -42,7 +42,8 @@ serve(async (req) => {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: 'google/gemini-2.5-flash',
+        model: 'google/gemini-2.5-pro',
+        response_format: { type: 'json_object' },
         messages: [
           {
             role: 'system',
@@ -66,8 +67,26 @@ Si hay una planta visible:
   "climate_risks": [
     { "condition": "Mildiu", "trigger": "Humedad >80% + temp 15-25°C", "level": "high|medium|low" }
   ],
-  "environment_ideal": { "temp_c": "18-26", "humidity_pct": "50-70", "light": "luz indirecta brillante" }
+  "environment_ideal": { "temp_c": "18-26", "humidity_pct": "50-70", "light": "luz indirecta brillante" },
+  "pests": [
+    { "name": "Nombre común", "scientific_name": "Nombre científico", "type": "insecto|ácaro|hongo|bacteria|virus|nematodo|deficiencia nutricional|daño abiótico", "confidence": 80, "evidence": "Signos visuales concretos observados", "differential": "Con qué se puede confundir y por qué se descarta" }
+  ],
+  "treatment_plan": {
+    "urgency": "inmediata|esta semana|preventiva",
+    "cultural": ["acción de manejo (poda, riego, aislamiento)"],
+    "organic": [{ "product": "Ej. jabón potásico", "dose": "10-15 ml/L", "application": "foliar, envés de hojas, al atardecer", "frequency": "cada 5-7 días x3" }],
+    "chemical": [{ "product": "Ingrediente activo (no marca)", "dose": "según etiqueta", "application": "...", "frequency": "...", "safety_interval": "días antes de cosecha" }],
+    "prevention": ["medida preventiva"],
+    "safety": "Precauciones: EPP, no mezclar, abejas, etc."
+  }
 }
+
+PROCESO DE DIAGNÓSTICO (razona internamente antes de responder):
+1. Identifica la especie por morfología de hoja, tallo, flor y fruto.
+2. Examina síntomas: patrón de manchas (halo, concéntricas, angulares limitadas por nervios), polvillo, telarañas, melaza, fumagina, minas, perforaciones, deformaciones, insectos visibles, exuvias, huevos.
+3. Distingue plaga vs enfermedad vs deficiencia vs daño abiótico (quemadura solar, exceso de riego, frío). Ej: clorosis intervenal en hojas jóvenes = hierro; en hojas viejas = magnesio; puntos amarillos finos + telaraña = araña roja; melaza + insectos blancos en envés = mosca blanca.
+4. Asigna confianza honesta: si la imagen es borrosa o los signos son ambiguos, baja la confianza y dilo en el diagnóstico. NO inventes plagas: si no hay evidencia, deja "pests": [].
+5. Recomienda primero manejo cultural y orgánico; químico solo si la severidad lo justifica, siempre por ingrediente activo y "según etiqueta". Dosis realistas y específicas para la plaga identificada.
 
 REGLAS DETECCIONES:
 - box coords NORMALIZADAS 0-1 (x,y esquina superior izq; w,h ancho/alto)
