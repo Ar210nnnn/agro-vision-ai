@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { LogIn, LogOut, User as UserIcon, BookOpen } from 'lucide-react';
+import { LogIn, LogOut, User as UserIcon, BookOpen, Crown } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -47,6 +47,9 @@ const UserMenu = () => {
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => navigate('/profile')}>
           <UserIcon className="w-4 h-4 mr-2" /> Mi perfil
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => navigate('/planes')}>
+          <Crown className="w-4 h-4 mr-2" /> Planes y suscripción
         </DropdownMenuItem>
         <DropdownMenuItem onClick={() => navigate('/')}>
           <BookOpen className="w-4 h-4 mr-2" /> Mis análisis

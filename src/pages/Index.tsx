@@ -54,6 +54,10 @@ const Index = () => {
           if (errBody) {
             const parsed = await (errBody as Response).json();
             errorMsg = parsed.error || errorMsg;
+            if (parsed.code === 'limit_reached') {
+              toast.error(errorMsg, { action: { label: 'Ver planes', onClick: () => { window.location.href = '/planes'; } } });
+              return;
+            }
           }
         } catch { /* ignore */ }
         toast.error(errorMsg);

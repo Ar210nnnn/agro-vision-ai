@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { corsHeaders, requireUser } from "../_shared/auth.ts";
+import { PLANS, getPlan, monthlyUsage, adminClient } from "../_shared/plans.ts";
 
 // Max image payload: ~1.5 MB of base64 (~1.1 MB binary)
 const MAX_IMAGE_BASE64_BYTES = 1_500_000;
@@ -27,6 +28,14 @@ serve(async (req) => {
       });
     }
 
+
+    const { plan } = await getPlan(auth.email);
+    const used = await monthlyUsage(auth.userId);
+    if (used >= PLANS[plan].limit) {
+      return new Response(JSON.stringify({ error: `Llegaste al límite de ${PLANS[plan].limit} análisis de tu plan ${PLANS[plan].name} este mes. Mejora tu plan para seguir.`, code: 'limit_reached' }), {
+        status: 402, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
 
     const LOVABLE_API_KEY = Deno.env.get('LOVABLE_API_KEY');
     if (!LOVABLE_API_KEY) {
@@ -191,6 +200,8 @@ IMPORTANTE: Responde SOLO con el JSON, sin markdown, sin backticks, sin texto an
         };
       }
     }
+
+    await adminClient().from('ai_usage').insert({ user_id: auth.userId, kind: 'analysis' });
 
     return new Response(
       JSON.stringify(analysisData),
