@@ -1,3 +1,4 @@
+// redeploy marker: gemini migration 2026-12-03
 import { corsHeaders, requireUser } from '../_shared/auth.ts';
 import { PLANS, getPlan, monthlyUsage } from '../_shared/plans.ts';
 

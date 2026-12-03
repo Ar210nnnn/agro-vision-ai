@@ -27,8 +27,8 @@ export async function getPlan(userId: string, email: string | null): Promise<{ p
   if (!error && data?.is_owner) {
     return { plan: 'owner', periodEnd: data.plan_renews_at ?? null };
   }
-  if (!error && data?.plan && data.plan in PLANS) {
-    return { plan: data.plan as PlanKey, periodEnd: data.plan_renews_at ?? null };
+  if (!error && data?.plan === 'pro') {
+    return { plan: 'pro', periodEnd: data.plan_renews_at ?? null };
   }
 
   // Fall back to Stripe subscription (kept for existing paid customers)
@@ -41,7 +41,7 @@ export async function getPlan(userId: string, email: string | null): Promise<{ p
       console.error('Stripe lookup failed:', e);
     }
   }
-  return { plan: 'free', periodEnd: null };
+  return { plan: (data?.plan as PlanKey) ?? 'free', periodEnd: data?.plan_renews_at ?? null };
 }
 
 export async function monthlyUsage(userId: string): Promise<number> {

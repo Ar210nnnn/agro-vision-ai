@@ -1,3 +1,4 @@
+// redeploy marker: gemini migration 2026-12-03
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { corsHeaders, requireUser } from "../_shared/auth.ts";
 import { PLANS, getPlan, monthlyUsage, adminClient } from "../_shared/plans.ts";

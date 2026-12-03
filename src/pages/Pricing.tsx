@@ -7,7 +7,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'sonner';
 
-type Sub = { plan: 'free' | 'basico' | 'pro'; plan_name: string; used: number; limit: number; period_end: string | null };
+type Sub = { plan: 'free' | 'basico' | 'pro' | 'owner'; plan_name: string; used: number; limit: number; period_end: string | null; unlimited?: boolean };
 
 const PLANS = [
   { key: 'free', name: 'Gratis', price: '0', icon: Sprout, limit: 5, features: ['5 análisis al mes', 'Chat experto', 'Historial'] },
@@ -65,9 +65,9 @@ const Pricing = () => {
           <div className="bg-card border border-border rounded-2xl p-5 mb-8 max-w-xl mx-auto">
             <div className="flex items-center justify-between mb-2">
               <span className="text-sm font-medium">Tu plan: <strong>{sub.plan_name}</strong></span>
-              <span className="text-sm text-muted-foreground">{sub.used} / {sub.limit} análisis este mes</span>
+              <span className="text-sm text-muted-foreground">{sub.unlimited ? 'Acceso ilimitado' : `${sub.used} / ${sub.limit} análisis este mes`}</span>
             </div>
-            <Progress value={Math.min(100, (sub.used / sub.limit) * 100)} className="h-2" />
+            {!sub.unlimited && <Progress value={Math.min(100, (sub.used / sub.limit) * 100)} className="h-2" />}
             {sub.period_end && <p className="text-xs text-muted-foreground mt-2">Se renueva el {new Date(sub.period_end).toLocaleDateString('es-MX')}</p>}
             {sub.plan !== 'free' && (
               <Button variant="outline" size="sm" className="mt-3" onClick={manage} disabled={busy === 'portal'}>
