@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { corsHeaders, requireUser } from "../_shared/auth.ts";
+import { geminiChat, dataUrlToGeminiPart } from "../_shared/gemini.ts";
 
 const MAX_IMAGE_BASE64_BYTES = 1_500_000;
 
@@ -22,8 +23,12 @@ serve(async (req) => {
       });
     }
 
-    const LOVABLE_API_KEY = Deno.env.get('LOVABLE_API_KEY');
-    if (!LOVABLE_API_KEY) throw new Error('LOVABLE_API_KEY no configurada');
+    const imagePart = dataUrlToGeminiPart(imageBase64);
+    if (!imagePart) {
+      return new Response(JSON.stringify({ error: 'Formato de imagen no soportado' }), {
+        status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
 
     const contextBlock = plantContext
       ? `\n\nCONTEXTO DE LA PLANTA DEL USUARIO (último diagnóstico):
@@ -33,15 +38,8 @@ serve(async (req) => {
 Debes evaluar si ESTE producto sirve para tratar/cuidar esta planta concreta, completando el bloque "cross_diagnosis".`
       : '\n\nNo hay contexto de planta. Deja "cross_diagnosis" con valores neutros.';
 
-    const response = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
-      method: 'POST',
-      headers: { 'Authorization': `Bearer ${LOVABLE_API_KEY}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model: 'google/gemini-2.5-flash',
-        messages: [
-          {
-            role: 'system',
-            content: `Eres un experto en agroquímicos y agronomía. Analiza la etiqueta del producto agrícola y responde SIEMPRE en JSON válido con esta estructura EXACTA:
+    const aiResponse = await geminiChat({
+      systemPrompt: `Eres un experto en agroquímicos y agronomía. Analiza la etiqueta del producto agrícola y responde SIEMPRE en JSON válido con esta estructura EXACTA:
 
 {
   "product_name": "Nombre comercial",
@@ -81,29 +79,19 @@ REGLAS:
 ${contextBlock}
 
 Si NO es una etiqueta agrícola legible, devuelve product_name "No detectado", confidence 0, y arrays vacíos.
-Responde SOLO JSON, sin markdown.`
-          },
-          {
-            role: 'user',
-            content: [
-              { type: 'text', text: 'Analiza esta etiqueta de producto agrícola.' },
-              { type: 'image_url', image_url: { url: imageBase64 } }
-            ]
-          }
-        ],
-        temperature: 0.2,
-      }),
+Responde SOLO JSON, sin markdown.`,
+      contents: [
+        {
+          role: 'user',
+          parts: [
+            { text: 'Analiza esta etiqueta de producto agrícola.' },
+            imagePart,
+          ],
+        },
+      ],
+      temperature: 0.2,
+      jsonMode: true,
     });
-
-    if (!response.ok) {
-      if (response.status === 429) return new Response(JSON.stringify({ error: 'Límite excedido' }), { status: 429, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
-      if (response.status === 402) return new Response(JSON.stringify({ error: 'Créditos agotados' }), { status: 402, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
-      throw new Error(`AI gateway error: ${response.status}`);
-    }
-
-    const data = await response.json();
-    const aiResponse = data.choices?.[0]?.message?.content;
-    if (!aiResponse) throw new Error('Sin respuesta de IA');
 
     let parsed;
     try { parsed = JSON.parse(aiResponse.trim()); }
@@ -115,7 +103,13 @@ Responde SOLO JSON, sin markdown.`
     return new Response(JSON.stringify(parsed), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
   } catch (error) {
     console.error('analyze-label error:', error);
-    return new Response(JSON.stringify({ error: error instanceof Error ? error.message : 'Error desconocido' }), {
+    const msg = error instanceof Error ? error.message : 'Error desconocido';
+    if (msg === 'GEMINI_RATE_LIMIT') {
+      return new Response(JSON.stringify({ error: 'Límite de solicitudes excedido. Intenta en unos momentos.' }), {
+        status: 429, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+      });
+    }
+    return new Response(JSON.stringify({ error: msg }), {
       status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
   }

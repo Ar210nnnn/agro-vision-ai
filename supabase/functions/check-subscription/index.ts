@@ -6,9 +6,17 @@ Deno.serve(async (req) => {
   const auth = await requireUser(req);
   if (auth instanceof Response) return auth;
   try {
-    const { plan, periodEnd } = await getPlan(auth.email);
+    const { plan, periodEnd } = await getPlan(auth.userId, auth.email);
     const used = await monthlyUsage(auth.userId);
-    return new Response(JSON.stringify({ plan, plan_name: PLANS[plan].name, used, limit: PLANS[plan].limit, period_end: periodEnd }),
+    const unlimited = plan === 'owner';
+    return new Response(JSON.stringify({
+      plan,
+      plan_name: PLANS[plan].name,
+      used: unlimited ? 0 : used,
+      limit: PLANS[plan].limit,
+      period_end: periodEnd,
+      unlimited,
+    }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
   } catch (e) {
     console.error(e);

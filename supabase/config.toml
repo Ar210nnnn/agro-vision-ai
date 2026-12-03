@@ -2,3 +2,21 @@ project_id = "yyihsfqxuaekgyifrrmf"
 
 [functions.analyze-plant]
 verify_jwt = false
+
+[functions.analyze-label]
+verify_jwt = false
+
+[functions.check-subscription]
+verify_jwt = false
+
+[functions.compare-evolution]
+verify_jwt = false
+
+[functions.create-checkout]
+verify_jwt = false
+
+[functions.customer-portal]
+verify_jwt = false
+
+[functions.expert-chat]
+verify_jwt = false

@@ -1,7 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { corsHeaders, requireUser } from "../_shared/auth.ts";
 import { PLANS, getPlan, monthlyUsage, adminClient } from "../_shared/plans.ts";
+import { geminiChat, dataUrlToGeminiPart } from "../_shared/gemini.ts";
 
 // Max image payload: ~1.5 MB of base64 (~1.1 MB binary)
 const MAX_IMAGE_BASE64_BYTES = 1_500_000;
@@ -28,8 +28,7 @@ serve(async (req) => {
       });
     }
 
-
-    const { plan } = await getPlan(auth.email);
+    const { plan } = await getPlan(auth.userId, auth.email);
     const used = await monthlyUsage(auth.userId);
     if (used >= PLANS[plan].limit) {
       return new Response(JSON.stringify({ error: `Llegaste al límite de ${PLANS[plan].limit} análisis de tu plan ${PLANS[plan].name} este mes. Mejora tu plan para seguir.`, code: 'limit_reached' }), {
@@ -37,26 +36,17 @@ serve(async (req) => {
       });
     }
 
-    const LOVABLE_API_KEY = Deno.env.get('LOVABLE_API_KEY');
-    if (!LOVABLE_API_KEY) {
-      throw new Error('LOVABLE_API_KEY no está configurada');
-    }
-
     console.log('Analizando planta con IA...');
 
-    const response = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${LOVABLE_API_KEY}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        model: 'google/gemini-2.5-pro',
-        response_format: { type: 'json_object' },
-        messages: [
-          {
-            role: 'system',
-            content: `Eres un experto agrónomo con visión computacional. Analiza la imagen y responde SIEMPRE en JSON válido con esta estructura exacta, sin texto adicional:
+    const imagePart = dataUrlToGeminiPart(imageBase64);
+    if (!imagePart) {
+      return new Response(JSON.stringify({ error: 'Formato de imagen no soportado' }), {
+        status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    const aiResponse = await geminiChat({
+      systemPrompt: `Eres un experto agrónomo con visión computacional. Analiza la imagen y responde SIEMPRE en JSON válido con esta estructura exacta, sin texto adicional:
 
 Si hay una planta visible:
 {
@@ -117,54 +107,19 @@ Si NO hay planta visible:
   "issues": []
 }
 
-IMPORTANTE: Responde SOLO con el JSON, sin markdown, sin backticks, sin texto antes o después.`
-          },
-          {
-            role: 'user',
-            content: [
-              {
-                type: 'text',
-                text: 'Analiza lo que ves en esta imagen. Si hay una planta, diagnostícala. Si no hay planta, indícalo.'
-              },
-              {
-                type: 'image_url',
-                image_url: {
-                  url: imageBase64
-                }
-              }
-            ]
-          }
-        ],
-        temperature: 0.3,
-      }),
+IMPORTANTE: Responde SOLO con el JSON, sin markdown, sin backticks, sin texto antes o después.`,
+      contents: [
+        {
+          role: 'user',
+          parts: [
+            { text: 'Analiza lo que ves en esta imagen. Si hay una planta, diagnostícala. Si no hay planta, indícalo.' },
+            imagePart,
+          ],
+        },
+      ],
+      temperature: 0.3,
+      jsonMode: true,
     });
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.error('Error de AI:', response.status, errorText);
-      
-      if (response.status === 429) {
-        return new Response(JSON.stringify({ error: 'Límite de solicitudes excedido. Intenta de nuevo en unos momentos.' }), {
-          status: 429, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-        });
-      }
-      if (response.status === 402) {
-        return new Response(JSON.stringify({ error: 'Créditos agotados. Añade fondos en Configuración > Workspace > Uso.' }), {
-          status: 402, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-        });
-      }
-      
-      throw new Error(`Error del gateway de IA: ${response.status}`);
-    }
-
-    const data = await response.json();
-    const aiResponse = data.choices?.[0]?.message?.content;
-
-    if (!aiResponse) {
-      throw new Error('No se recibió respuesta de la IA');
-    }
-
-    console.log('Respuesta de IA recibida:', aiResponse.substring(0, 200));
 
     // Parse JSON robustly
     let analysisData;
@@ -210,10 +165,19 @@ IMPORTANTE: Responde SOLO con el JSON, sin markdown, sin backticks, sin texto an
 
   } catch (error) {
     console.error('Error en analyze-plant:', error);
+    const msg = error instanceof Error ? error.message : 'Error desconocido al analizar la planta';
+    if (msg === 'GEMINI_RATE_LIMIT') {
+      return new Response(JSON.stringify({ error: 'Límite de solicitudes excedido. Intenta de nuevo en unos momentos.' }), {
+        status: 429, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+      });
+    }
+    if (msg === 'GEMINI_CREDIT') {
+      return new Response(JSON.stringify({ error: 'Créditos de IA agotados. Revisa la configuración de la API de Gemini.' }), {
+        status: 402, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+      });
+    }
     return new Response(
-      JSON.stringify({ 
-        error: error instanceof Error ? error.message : 'Error desconocido al analizar la planta' 
-      }),
+      JSON.stringify({ error: msg }),
       {
         status: 500,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
