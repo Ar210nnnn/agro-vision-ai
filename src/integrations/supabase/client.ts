@@ -3,12 +3,8 @@ import { createClient } from '@supabase/supabase-js';
 import type { Database } from './types';
 import { brokeredPreviewStorage } from './previewAuthStorage';
 
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
-const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-
-if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
-  throw new Error('Falta la configuración de Supabase (VITE_SUPABASE_URL / VITE_SUPABASE_PUBLISHABLE_KEY).');
-}
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || 'https://yyihsfqxuaekgyifrrmf.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inl5aWhzZnF4dWFla2d5aWZycm1mIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjQxMTQ1MzcsImV4cCI6MjA3OTY5MDUzN30.JLHkj92eAU8fygk2Jmry4zmH6aQ3PRgh_etnbH4747w';
 
 export const supabase = createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: {

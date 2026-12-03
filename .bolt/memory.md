@@ -2,22 +2,24 @@
 
 ## Product intent & audience
 
-- No application details shared yet; project is in bootstrap state.
+- App de jardinería/plantas con funciones de IA: análisis de plantas, escáner de etiquetas, chat experto botánico y comparación de evolución de plantas (funciones serverless conectadas a Gemini).
+- Usuario final autenticado; cuenta de prueba activa: pinedamarilesd@gmail.com con escaneos ilimitados habilitados.
 
 ## Brand personality & voice
 
-- User communicates in Spanish; assistant responds in Spanish (per user request).
+- Comunicación con el usuario en español, tono claro y no técnico.
 
 ## Visual design & UX direction
 
-- No design direction established yet.
+- App web con vista previa que debe arrancar con valores de conexión de respaldo embebidos para nunca fallar al iniciar.
 
 ## Decisions, constraints & rationale
 
-- Framework: DEFAULT_TO_DEV (default scaffolding toward dev environment when unsure).
-- `.bolt/prompt` not yet provided; no global instructions exist to reference.
+- API key de Gemini guardada de forma segura en una tabla privada de la base de datos; las funciones serverless la leen de ahí si la variable de entorno no existe.
+- Clave suministrada comienza con "AQ." (no es formato estándar AIza de Google AI Studio): parece token temporal/de otro servicio. Funciona hoy, pero puede expirar; plan de reemplazo con clave nueva de aistudio.google.com.
+- Funciones desplegadas y verificadas de punta a punta (rechazo con sesión inválida confirma que corren y protegen acceso; ya no hay error de clave faltante).
 
 ## Open questions & assumptions
 
-- What application does the user intend to build?
-- Does the user prefer Spanish throughout the product UI, or only conversationally?
+- ¿Caducará la clave "AQ…"? Pendiente vigilar fallos de escaneo y pedir clave nueva si ocurre.
+- ¿La UI del producto debe estar íntegramente en español o solo la conversación?

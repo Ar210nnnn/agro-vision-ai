@@ -1,6 +1,35 @@
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
+
 export const GEMINI_TEXT_MODEL = 'gemini-2.5-flash';
 
 export const GEMINI_VISION_MODEL = 'gemini-2.5-flash';
+
+let cachedKey: string | null = null;
+
+/**
+ * Resolves the Gemini API key: env var first, then the private app_secrets table
+ * (cached per instance) as fallback.
+ */
+export async function getGeminiApiKey(): Promise<string> {
+  if (cachedKey) return cachedKey;
+  const envKey = Deno.env.get('GEMINI_API_KEY');
+  if (envKey) {
+    cachedKey = envKey;
+    return envKey;
+  }
+  const client = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+  const { data, error } = await client
+    .schema('private')
+    .from('app_secrets')
+    .select('value')
+    .eq('name', 'GEMINI_API_KEY')
+    .maybeSingle();
+  if (!error && data?.value) {
+    cachedKey = data.value;
+    return data.value;
+  }
+  throw new Error('GEMINI_API_KEY no está configurada');
+}
 
 /**
  * Calls the Gemini API with a chat-style prompt. Returns the raw text response.
@@ -14,8 +43,7 @@ export async function geminiChat(options: {
   maxTokens?: number;
   jsonMode?: boolean;
 }): Promise<string> {
-  const apiKey = Deno.env.get('GEMINI_API_KEY');
-  if (!apiKey) throw new Error('GEMINI_API_KEY no está configurada');
+  const apiKey = await getGeminiApiKey();
 
   const model = options.model ?? GEMINI_TEXT_MODEL;
   const res = await fetch(
