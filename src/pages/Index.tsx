@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Leaf, Sparkles, MessageCircle, Clock, Activity, Zap, Shield, BarChart3, Cpu, CloudRain, Map as MapIcon, TrendingUp, FlaskConical } from 'lucide-react';
+import { Leaf, Sparkles, MessageCircle, Clock, Activity, Zap, Shield, BarChart3, Cpu, CloudRain, Map as MapIcon, TrendingUp, FlaskConical, QrCode } from 'lucide-react';
 import ClimateWidget from '@/components/ClimateWidget';
 import WebcamCapture from '@/components/WebcamCapture';
 import PlantAnalysis from '@/components/PlantAnalysis';
@@ -12,6 +12,7 @@ import PlantMap from '@/components/PlantMap';
 import PlantEvolution from '@/components/PlantEvolution';
 import ProductLabelScan from '@/components/ProductLabelScan';
 import ReportExport from '@/components/ReportExport';
+import QRShare from '@/components/QRShare';
 import OfflineIndicator, { OnlineBadge } from '@/components/OfflineIndicator';
 import { cacheAnalysis } from '@/hooks/useOffline';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -279,11 +280,21 @@ const Index = () => {
                         <FlaskConical className="w-4 h-4 text-amber-600" />
                         Herramientas Pro
                       </h3>
-                      <p className="text-[10px] text-muted-foreground mt-0.5">Etiquetas de productos · Reporte PDF profesional</p>
+                      <p className="text-[10px] text-muted-foreground mt-0.5">Etiquetas de productos · Reporte PDF · Código QR para compartir</p>
                     </div>
                     <div className="p-3 space-y-3">
                       <ProductLabelScan />
                       <ReportExport />
+                      <div className="bg-card/80 backdrop-blur-sm rounded-2xl border border-border/50 shadow-soft overflow-hidden">
+                        <div className="px-4 py-3 border-b border-border/50 bg-gradient-to-r from-primary/5 to-accent/5">
+                          <h3 className="font-semibold text-sm flex items-center gap-2 text-foreground">
+                            <QrCode className="w-4 h-4 text-primary" />
+                            Compartir la app
+                          </h3>
+                          <p className="text-[10px] text-muted-foreground mt-0.5">Genera un QR para que tus clientes entren directo</p>
+                        </div>
+                        <div className="p-3"><QRShare /></div>
+                      </div>
                     </div>
                   </div>
                 </TabsContent>
