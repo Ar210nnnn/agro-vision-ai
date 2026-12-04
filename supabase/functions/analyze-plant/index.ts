@@ -173,7 +173,7 @@ IMPORTANTE: Responde SOLO con el JSON, sin markdown, sin backticks, sin texto an
       });
     }
     if (msg === 'GEMINI_CREDIT') {
-      return new Response(JSON.stringify({ error: 'Créditos de IA agotados. Revisa la configuración de la API de Gemini.' }), {
+      return new Response(JSON.stringify({ error: 'Créditos de IA agotados. Añade créditos en Configuración > Uso.' }), {
         status: 402, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
       });
     }

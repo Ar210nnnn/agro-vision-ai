@@ -1,26 +1,18 @@
-export const GEMINI_TEXT_MODEL = 'gemini-2.5-flash';
+// AI calls go through Lovable AI (built-in Gemini models), billed to workspace credits.
+import { streamChatCompletion, GatewayError } from 'npm:@lovable.dev/ai-gateway@0.1.21';
 
-export const GEMINI_VISION_MODEL = 'gemini-2.5-flash';
+export const GEMINI_TEXT_MODEL = 'google/gemini-3.8-flash';
+export const GEMINI_VISION_MODEL = 'google/gemini-3.8-flash';
 
-let cachedKey: string | null = null;
+type Part = { text?: string; inline_data?: { mime_type: string; data: string } };
 
-/**
- * Resolves the Gemini API key from the GEMINI_API_KEY project secret.
- */
-export async function getGeminiApiKey(): Promise<string> {
-  if (cachedKey) return cachedKey;
-  const envKey = Deno.env.get('GEMINI_API_KEY');
-  if (envKey) {
-    cachedKey = envKey;
-    return envKey;
-  }
-  throw new Error('GEMINI_API_KEY no está configurada');
+function toMessageContent(parts: Part[]) {
+  return parts.map((p) => p.inline_data
+    ? { type: 'image_url', image_url: { url: `data:${p.inline_data.mime_type};base64,${p.inline_data.data}` } }
+    : { type: 'text', text: p.text ?? '' });
 }
 
-/**
- * Calls the Gemini API with a chat-style prompt. Returns the raw text response.
- * Images are passed as inline base64 data parts (data URL with mime type).
- */
+/** Chat-style call. `contents` uses Gemini format ({role, parts}); returns the full text. */
 export async function geminiChat(options: {
   systemPrompt: string;
   contents: Array<Record<string, unknown>>;
@@ -29,50 +21,42 @@ export async function geminiChat(options: {
   maxTokens?: number;
   jsonMode?: boolean;
 }): Promise<string> {
-  const apiKey = await getGeminiApiKey();
-
-  const model = options.model ?? GEMINI_TEXT_MODEL;
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        system_instruction: { parts: [{ text: options.systemPrompt }] },
-        contents: options.contents,
-        generationConfig: {
-          temperature: options.temperature ?? 0.3,
-          maxOutputTokens: options.maxTokens ?? 8192,
-          ...(options.jsonMode ? { responseMimeType: 'application/json' } : {}),
-        },
-      }),
+  const messages = [
+    { role: 'system', content: options.systemPrompt },
+    ...options.contents.map((c) => ({
+      role: c.role === 'model' ? 'assistant' : 'user',
+      content: toMessageContent((c.parts as Part[]) ?? []),
+    })),
+  ];
+  let text = '';
+  try {
+    // deno-lint-ignore no-explicit-any
+    const stream: any = await streamChatCompletion({
+      model: (options.model ?? GEMINI_TEXT_MODEL) as 'google/gemini-3.8-flash',
+      messages,
+      temperature: options.temperature ?? 0.3,
+      ...(options.maxTokens ? { max_tokens: options.maxTokens } : {}),
+      ...(options.jsonMode ? { response_format: { type: 'json_object' } } : {}),
+    // deno-lint-ignore no-explicit-any
+    } as any);
+    for await (const ev of stream) {
+      const d = ev?.choices?.[0]?.delta?.content;
+      if (typeof d === 'string') text += d;
     }
-  );
-
-  if (!res.ok) {
-    const text = await res.text();
-    console.error(`Gemini error ${res.status}: ${text.slice(0, 500)}`);
-    if (res.status === 429) throw new Error('GEMINI_RATE_LIMIT');
-    if (res.status === 402 || res.status === 403) throw new Error('GEMINI_CREDIT');
-    throw new Error(`GEMINI_ERROR_${res.status}`);
+  } catch (e) {
+    if (e instanceof GatewayError) {
+      console.error('AI gateway error', e.code, e.httpStatus, e.message);
+      if (e.httpStatus === 429) throw new Error('GEMINI_RATE_LIMIT');
+      if (e.httpStatus === 402) throw new Error('GEMINI_CREDIT');
+    }
+    throw e;
   }
-
-  const data = await res.json();
-  const text: string | undefined = data.candidates?.[0]?.content?.parts
-    ?.map((p: { text?: string }) => p.text ?? '')
-    .join('');
-  if (!text) throw new Error('Sin respuesta de Gemini');
+  if (!text) throw new Error('Sin respuesta de la IA');
   return text;
 }
 
-/**
- * Parses a data URL (data:image/jpeg;base64,...) into Gemini inline format.
- * Returns null for non-image or oversized payloads.
- */
 export function dataUrlToGeminiPart(dataUrl: string): Record<string, unknown> | null {
   const match = dataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
   if (!match) return null;
-  return {
-    inline_data: { mime_type: match[1], data: match[2] },
-  };
+  return { inline_data: { mime_type: match[1], data: match[2] } };
 }
