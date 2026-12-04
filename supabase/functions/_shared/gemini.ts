@@ -1,5 +1,3 @@
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
-
 export const GEMINI_TEXT_MODEL = 'gemini-2.5-flash';
 
 export const GEMINI_VISION_MODEL = 'gemini-2.5-flash';
@@ -7,8 +5,7 @@ export const GEMINI_VISION_MODEL = 'gemini-2.5-flash';
 let cachedKey: string | null = null;
 
 /**
- * Resolves the Gemini API key: env var first, then the private app_secrets table
- * (cached per instance) as fallback.
+ * Resolves the Gemini API key from the GEMINI_API_KEY project secret.
  */
 export async function getGeminiApiKey(): Promise<string> {
   if (cachedKey) return cachedKey;
@@ -16,17 +13,6 @@ export async function getGeminiApiKey(): Promise<string> {
   if (envKey) {
     cachedKey = envKey;
     return envKey;
-  }
-  const client = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
-  const { data, error } = await client
-    .schema('private')
-    .from('app_secrets')
-    .select('value')
-    .eq('name', 'GEMINI_API_KEY')
-    .maybeSingle();
-  if (!error && data?.value) {
-    cachedKey = data.value;
-    return data.value;
   }
   throw new Error('GEMINI_API_KEY no está configurada');
 }

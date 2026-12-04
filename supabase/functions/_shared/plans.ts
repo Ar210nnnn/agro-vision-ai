@@ -13,35 +13,26 @@ export function adminClient() {
   return createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 }
 
+export { stripe, findCustomerId } from './stripe.ts';
+
 /**
- * Resolves the caller's plan. The database is the source of truth:
- * profiles.plan ('free' | 'basico' | 'pro' | 'owner'). The owner plan bypasses Stripe entirely.
+ * Resolves the caller's plan. Owner role (public.user_roles, server-managed) is unlimited;
+ * paid plans come from the user's active Stripe subscription.
  */
 export async function getPlan(userId: string, email: string | null): Promise<{ plan: PlanKey; periodEnd: string | null }> {
-  const { data, error } = await adminClient()
-    .from('profiles')
-    .select('plan, is_owner, plan_renews_at')
-    .eq('user_id', userId)
-    .maybeSingle();
-
-  if (!error && data?.is_owner) {
-    return { plan: 'owner', periodEnd: data.plan_renews_at ?? null };
-  }
-  if (!error && data?.plan === 'pro') {
-    return { plan: 'pro', periodEnd: data.plan_renews_at ?? null };
-  }
-
-  // Fall back to Stripe subscription (kept for existing paid customers)
+  const { data: role } = await adminClient()
+    .from('user_roles').select('role').eq('user_id', userId).eq('role', 'owner').maybeSingle();
+  if (role) return { plan: 'owner', periodEnd: null };
   if (email) {
     try {
       const { getStripePlan } = await import('./stripe.ts');
-      const stripePlan = await getStripePlan(email);
-      if (stripePlan.plan !== 'free') return stripePlan;
+      const r = await getStripePlan(email);
+      return { plan: r.plan, periodEnd: r.periodEnd };
     } catch (e) {
       console.error('Stripe lookup failed:', e);
     }
   }
-  return { plan: (data?.plan as PlanKey) ?? 'free', periodEnd: data?.plan_renews_at ?? null };
+  return { plan: 'free', periodEnd: null };
 }
 
 export async function monthlyUsage(userId: string): Promise<number> {

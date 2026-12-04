@@ -13,7 +13,7 @@ Deno.serve(async (req) => {
     const customerId = await findCustomerId(auth.email);
     const form: Record<string, string> = {
       mode: 'subscription',
-      'line_items[0][price]': PLANS[plan].priceId!,
+      'line_items[0][price]': PLANS[plan as 'basico' | 'pro'].priceId!,
       'line_items[0][quantity]': '1',
       success_url: `${origin}/planes?ok=1`,
       cancel_url: `${origin}/planes`,
