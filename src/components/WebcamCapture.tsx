@@ -49,15 +49,20 @@ const WebcamCapture = ({ onCapture, isAnalyzing }: WebcamCaptureProps) => {
 
   const handleUserMediaError = useCallback((err: string | DOMException) => {
     console.error('Camera error:', err);
+    const msg = typeof err === 'string' ? err : err?.name ?? '';
     // If environment camera fails, try user camera as fallback
-    if (facingMode === 'environment') {
+    if (facingMode === 'environment' && msg !== 'NotFoundError' && msg !== 'DevicesNotFoundError') {
       toast.message('Cámara trasera no disponible, usando frontal');
       setFacingMode('user');
       setCamKey(k => k + 1);
       return;
     }
     setHasPermission(false);
-    toast.error('No se pudo acceder a la cámara. Verifica los permisos del navegador.');
+    if (msg === 'NotFoundError' || msg === 'DevicesNotFoundError') {
+      toast.message('Este dispositivo no tiene cámara. Puedes subir una foto desde la galería.');
+    } else {
+      toast.error('No se pudo acceder a la cámara. Verifica los permisos del navegador.');
+    }
   }, [facingMode]);
 
   const switchCamera = () => {
@@ -194,9 +199,9 @@ const WebcamCapture = ({ onCapture, isAnalyzing }: WebcamCaptureProps) => {
         {hasPermission === false ? (
           <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-muted">
             <WifiOff className="w-16 h-16 mb-4 text-muted-foreground" />
-            <p className="text-lg font-semibold mb-2">No se pudo acceder a la cámara</p>
+            <p className="text-lg font-semibold mb-2">Cámara no disponible</p>
             <p className="text-sm text-muted-foreground">
-              Permite el acceso a la cámara en la configuración de tu navegador
+              Este dispositivo no tiene cámara o no se dio permiso. Sube una foto desde la galería para analizarla.
             </p>
           </div>
         ) : hasPermission === null ? (
